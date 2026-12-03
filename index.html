@@ -470,6 +470,7 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
       <figure class="pchart"><figcaption>Вес, средний за неделю</figcaption><svg id="pc-weight" viewBox="0 0 360 150" role="img" aria-label="Средний вес по неделям"></svg></figure>
       <figure class="pchart"><figcaption>Талия, см</figcaption><svg id="pc-waist" viewBox="0 0 360 150" role="img" aria-label="Талия по неделям"></svg></figure>
     </div>
+    <div class="card" id="week-review"></div>
     <div>
       <h3 class="mh">По неделям</h3>
       <div class="tablebox"><table id="pt-weeks" class="ptable"></table></div>
@@ -519,16 +520,8 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
     </div>
     <div id="phase-box" class="phase-box"></div>
     <div class="head">
-      <h2>Когда менять калории</h2>
-      <p class="lede">Сейчас рекомпозиция: норма 2700, белок 140–160 г, жиры 65–75 г, остальное углеводы — больше всего до и после борьбы. Смотри на средний вес за неделю, не на одно взвешивание.</p>
-    </div>
-    <div class="rules">
-      <div><span class="if">вес ±0,3 от точки отсчёта</span><span class="then">Всё правильно. Растим силовые.</span></div>
-      <div><span class="if">+0,5 кг две недели и талия +1 см</span><span class="then">Норма −150, то есть 2550.</span></div>
-      <div><span class="if">вес падает быстрее 0,3 в неделю</span><span class="then">Добавь 100–150 ккал.</span></div>
-      <div><span class="if">свободный приём</span><span class="then">Раз в неделю до +800, лучше в субботу после пробежки. Отмечай кнопкой «Свободный».</span></div>
-      <div><span class="if">после переедания</span><span class="then">Вес 3–5 дней выше из-за воды. Не компенсируй голодом, просто возвращайся к норме.</span></div>
-      <div><span class="if">сила падает 2 недели</span><span class="then">Добавь 150–200 ккал и проверь сон — нужно 7,5–9 часов.</span></div>
+      <h2>Когда пересматривать норму</h2>
+      <p class="lede">Смотри на тренд веса, талию и рабочие подходы. На старте этапа приложение собирает данные. Подсказка появляется, если направление повторилось в двух недельных сравнениях.</p>
     </div>
     <div class="head">
       <h2>Как считается итог недели</h2>
@@ -538,7 +531,7 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
       <p><b>Питание, 30%.</b> Каждый отмеченный день: в пределах ±150 ккал от нормы — полный балл, ±400 — половина, дальше — ноль. Недобор считается так же, как перебор. Сумма за неделю пересчитывается в граммы: 7700 ккал ≈ 1 кг жира.</p>
       <p><b>Вес, 30%.</b> Средний вес за период против 7 дней до него, в пересчёте на неделю. −150…−500 г в неделю — полный балл. Стоит или растёт — меньше. Быстрее −500 г — тоже минус: риск потерять силу. С 9 ноября, на рекомпозиции, полный балл — если вес держится: от −300 до +150 г в неделю.</p>
       <p><b>Свободный приём</b> — один в неделю, до +800 ккал, в оценку питания не идёт. Всё, что сверх, считается перебором.</p>
-      <p><b>Совет</b> строится из сочетания. Вес стоит, а были переборы — убери переборы, норму не трогай. Вес стоит при честной норме два периода подряд — снижай норму на 150. Слишком быстро — проверь, не недоедаешь ли.</p>
+      <p><b>Подсказка по весу.</b> На экране «Сегодня» сравниваются медианы трёх недель. Для каждой нужны хотя бы три замера в рамках одного этапа.</p>
       <p><b>Твоя поддержка</b> считается после первых сводок: что съел + сколько ушло жира. Это показывает, где на самом деле твоя поддержка.</p>
       <p><b>Расписание сводок.</b> Калории считаются с 14 октября. Первая сводка — 14–20 окт (в среду 21-го), вторая короткая — 21–25 окт (в понедельник 26-го), дальше каждую неделю пн–вс.</p>
     </div>
@@ -586,7 +579,7 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
 (function(){
   const START = new Date(2026, 9, 5);
   const DAY = 864e5;
-  let START_KG = 74.0, GOAL_KG = 71.5;
+  let START_KG = 74.0, GOAL_KG = 70;
   const MON = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
   const pad = n => String(n).padStart(2,'0');
   const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -654,6 +647,11 @@ const POSES = {
   const STAGE_NAME = ['Втягивание, нед 1–3', 'Прогресс, нед 4–7', 'Разгрузка, нед 11', 'Прогресс 2, нед 8–10', 'Пик, нед 12'];
   // Each exercise: name, poses (1-2), how, cues, targets[5] (deload computed when null)
   const EX = {
+    goblet:{n:'Присед с гирей у груди', p:[], how:'Держи гирю у груди. Опускайся под контролем и вставай с опорой на всю стопу.', cues:['Оставь 2 повтора в запасе'], t:['2×8','2×8','1×8','2×8','2×8']},
+    split_squat:{n:'Сплит-присед с гирей', p:[], how:'Поставь одну ногу впереди. Опускайся вертикально, затем оттолкнись передней ногой.', cues:['Используй опору для равновесия при необходимости'], t:['2×8 на ногу','2×8 на ногу','1×8 на ногу','2×8 на ногу','2×8 на ногу']},
+    band_row:{n:'Тяга резины', p:[], how:'Закрепи резину на устойчивой опоре, тяни локти назад и плавно возвращай руки.', cues:['Для сравнения бери ту же резину и сохраняй расстояние до опоры'], t:['2×10','2×10','1×10','2×10','2×10']},
+    hinge:{n:'Румынская тяга с гирей на одной ноге', p:['rdl'], how:'Отведи таз назад, веди гирю вдоль опорной ноги. Вернись в стойку, не разворачивая таз.', cues:['Начни с двух подходов на сторону'], t:['2×8 на ногу','2×8 на ногу','1×8 на ногу','2×8 на ногу','2×8 на ногу']},
+
     ctb:   {n:'Взрывные подтягивания до груди', p:['pull_bottom','ctb_top'], how:'Из виса <b>рывком</b> тяни так, чтобы перекладина дошла до груди, а не до подбородка. Вниз — спокойно, с полным выпрямлением рук.', cues:['Сначала лопатки вниз, потом локти к бокам','Таз чуть вперёд, тело не раскачивай','Если не достаёшь до груди — тяни максимально быстро до подбородка'], t:['5×3 до подбородка быстро','5×4, перекладина у ключиц','3×3','5×5 у груди','попытки выхода силой с резиной 5×2']},
     wpull: {n:'Подтягивания с весом', p:['wpull','pull_top'], how:'Гирю или рюкзак с водой зажми стопами. Хват чуть шире плеч. Подбородок над перекладиной, вниз медленно.', cues:['Без веса — делай с паузой 1 с вверху','Полная амплитуда: руки прямые внизу','Запас 1–2 повтора в каждом подходе'], t:['4×6 без веса, пауза вверху','4×5 с 5 кг','2×5 с 5 кг','4×6 с 8 кг','4×8 с 8 кг']},
     dips:  {n:'Брусья', p:['dip_top','dip_bottom'], how:'Плечи опускаются <b>ниже локтей</b>, корпус чуть наклонён вперёд. Вверху руки прямые, плечи вниз, не вжимай голову.', cues:['Локти назад, не в стороны','Вниз 2–3 секунды','Болит грудина спереди — не опускайся так глубоко'], t:['4×8','4×10','2×8','4×12','4×8 с 5 кг']},
@@ -684,6 +682,7 @@ const POSES = {
     rope:  {n:'Канат', p:['rope'], how:'После борьбы, как обычно. Пока ладонь не зажила — с опорой ногами или пропусти.', cues:['Мозоли подпиливай раз в неделю'], t:['10 подъёмов','10 подъёмов','5 подъёмов','10 подъёмов','10 подъёмов без ног']},
   };
   const DAYS_PLAN = [
+    {k:'mon_strength', title:'Понедельник · ноги, тяга и хват', where:'Выбери один присед, румынскую тягу, одну тягу на спину и одно упражнение на хват.', ex:['goblet','split_squat','hinge','row','band_row','khold','towel'], warm:'5 минут лёгкой разминки и разминочный подход.'},
     {k:'mon_p', title:'Понедельник · площадка', where:'~45 мин. Если идёшь пешком, возьми рюкзак с 5–8 кг воды для подтягиваний и брусьев. Если в понедельник борьба — эту часть пропусти, сделай только «дома».', ex:['ctb','wpull','dips','fl','t2b'], warm:'Разминка 8 мин: кисти, плечи, лопаточные подтягивания 2×10, 5 лёгких подтягиваний.'},
     {k:'mon_h', title:'Понедельник · дома', where:'~25 мин. Гиря, резина, кирпичи. Потом сразу шпагат.', ex:['pistol','rdl','pike','lsit'], warm:'Разминка 5 мин: круги кистями и плечами, 10 приседаний, 10 лёгких отжиманий.'},
     {k:'sat', title:'Суббота · бег + площадка', where:'2,8 км до площадки, силовая, 5,7 км обратно лёгким темпом. Ноги после бега разогреты, руки нет: 3–4 минуты на плечи и кисти обязательно.', ex:['pullp','dipss','pplan','lsitb','t2b'], warm:'Разминка: кисти, плечи, 10 отжиманий, 10 лопаточных отжиманий.'},
@@ -693,6 +692,7 @@ const POSES = {
     {k:'thu_str', title:'Четверг · сила дома, по желанию', where:'25 минут после танцев. Пропускай, если не восстанавливаешься: борьба и танцы и так нагружают.', ex:['pike','pistol','row','lsit'], warm:'Разминка: кисти, плечи, 10 приседаний.'},
     {k:'home_opt', title:'Дома по желанию', where:'В любой свободный вечер, 15 минут.', ex:['row'], warm:''},
   ];
+  const TRAINING_UPDATE = new Date(2026, 11, 7);
   const DAY_OF_WEEK_PLAN = {1:['mon_p','mon_h','stretch'], 2:['grip'], 3:['wrest'], 4:['grip','thu_str'], 5:['wrest'], 6:['sat'], 0:[]};
   const OTHER_DAYS = {2:'Танцы, потом хват дома', 3:'Борьба, после неё канат, стойка и шпагат', 4:'Танцы, потом хват дома', 5:'Борьба, после неё канат, стойка и шпагат', 0:'Отдых.'};
 
@@ -773,7 +773,7 @@ const POSES = {
     {k:'can', name:'Банка', sub:'кольцо / крышка пустой / полной', goal:'крышка с полной'},
   ];
 
-  const state = { log:{}, weeks:{}, tests:{}, settings:{}, kcal:{}, march:{}, free:{}, norms:{}, history:[], phases:[], sets:{}, protein:{}, sleep:{}, health:{}, sleepTimes:{} };
+  const state = { log:{}, weeks:{}, tests:{}, settings:{}, kcal:{}, march:{}, free:{}, norms:{}, history:[], phases:[], sets:{}, protein:{}, sleep:{}, health:{}, sleepTimes:{}, macros:{}, wrestling:{} };
   const readOnly = false;
   const KEY = 'sushka-v1';
   const SEED = { log: { '2026-10-05': {date:'2026-10-05', kg:76.4, waist:82.5} } };
@@ -796,12 +796,12 @@ const POSES = {
   // week 1 = water drop back to START; the corridor starts from START at the end of week 1
   // Phases: a cut moves the corridor down each week; recomposition and maintenance hold the weight.
   // Built-in: cut from 5 Oct, recomposition from 9 Nov (index 35); later switches live in state.phases.
-  const PHASE_NAME = {cut:'Сушка', recomp:'Рекомпозиция', maint:'Поддержка'};
-  const PHASE_KCAL = {cut:'2450–2550', recomp:'около 2700', maint:'2850–2900'};
+  const PHASE_NAME = {cut:'Сушка', recomp:'Рекомпозиция', maint:'Поддержка', gain:'Набор'};
+  const GAIN_RATE = [0.1, 0.25];
   const HOLD_W = {recomp:0.3, maint:0.5};
   function phases(){ return [{from:0, type:'cut'}, {from:35, type:'recomp'}, {from:45, type:'cut', wi:true}, {from:56, type:'recomp'}].concat(state.phases || []).sort((a, b) => a.from - b.from); }
   function phaseAt(i){ let p = phases()[0]; phases().forEach(x => { if (x.from <= i) p = x; }); return p; }
-  const isHold = i => phaseAt(i).type !== 'cut';
+  const isHold = i => ['recomp','maint'].includes(phaseAt(i).type);
   function phaseBase(p){
     if (p.type === 'cut'){ if (p.from === 0) return START_KG; const r = avgRange(p.from - 7, p.from - 1); return r ? r.v : null; }
     const r = avgRange(p.from + 2, p.from + 6); return r && r.n >= 2 ? r.v : null; // Wed–Sun of the phase's first week
@@ -813,6 +813,10 @@ const POSES = {
     if (p.type === 'cut' && p.from === 0) return cutBand(w);
     const b = phaseBase(p); if (b == null) return [null, null];
     if (p.type === 'cut'){ const n = w - Math.floor(p.from/7); return [b - 0.35*n, b - 0.2*n]; }
+    if (p.type === 'gain') {
+      const weeks = Math.max(0, w - 1 - Math.floor(p.from/7));
+      return GAIN_RATE.map(rate => b + rate * weeks);
+    }
     return [b - HOLD_W[p.type], b + HOLD_W[p.type]];
   };
   const todayIso = iso(new Date());
@@ -853,8 +857,9 @@ const POSES = {
     const [lo, hi] = band(curWeek);
     const pNow = phaseAt(idx(todayIso));
     if (curWeek === 7 || curWeek === 8){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'по плану сгонки, к концу недели'; }
+    else if (pNow.type === 'gain'){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'ориентир набора'; }
     else if (pNow.type !== 'cut'){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = lo == null ? 'точка отсчёта: ср–вс' : 'держим вес'; }
-    else if (pNow.from > 0){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'к концу ' + curWeek + '-й недели'; }
+    else if (pNow.from > 0){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'ориентир этапа · цель ' + kg(GOAL_KG) + ' кг'; }
     else { $('st-band').textContent = curWeek === 1 ? '≈ ' + kg(START_KG) : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = curWeek === 1 ? 'вернуться к воскресенью' : 'к концу ' + curWeek + '-й недели'; }
     renderVerdict(); renderToday(); renderTodayLog(); renderSums(); renderMarchBanner(); renderWeighinBanner(); renderBackupBanner();
   }
@@ -873,10 +878,10 @@ const POSES = {
     const median = xs => (xs[Math.floor((xs.length - 1) / 2)] + xs[Math.floor(xs.length / 2)]) / 2;
     const [current, previous, earlier] = windows.map(median);
     const change = current - previous, prior = previous - earlier;
-    const fast = phase.type === 'cut' ? -0.6 : -0.3;
-    const slow = phase.type === 'cut' ? -0.15 : 0.3;
+    const fast = phase.type === 'cut' ? -0.6 : phase.type === 'gain' ? GAIN_RATE[0] : -0.3;
+    const slow = phase.type === 'cut' ? -0.15 : phase.type === 'gain' ? GAIN_RATE[1] : 0.3;
     const trend = 'Тренд веса за неделю: ' + (change > 0 ? '+' : '') + kg(change) + ' кг.';
-    if (change < fast && prior < fast) v.textContent = trend + ' Снижение держится две недели. Проверь записи и пересмотри норму калорий.';
+    if (change < fast && prior < fast) v.textContent = trend + ' Темп ниже ориентира две недели подряд. Проверь записи, талию и силовые перед сменой нормы.';
     else if (change >= slow && prior >= slow) v.textContent = trend + ' Тенденция повторилась две недели. Сверь талию, питание и силовые перед сменой нормы.';
     else v.textContent = trend + ' Пока наблюдаем по недельным замерам.';
   }
@@ -911,8 +916,9 @@ const POSES = {
     const i = viewIdx, dow = jsDow(i), wk = viewWeek();
     $('plan-h').textContent = i === nowIdx ? 'Тренировки сегодня' : 'Тренировки за ' + fmtD(addDays(START, i));
     const sp = SPECIAL[dayIso(i)];
-    const keys = sp && sp.plan ? sp.plan : (DAY_OF_WEEK_PLAN[dow] || []);
+    const keys = sp && sp.plan ? sp.plan : (addDays(START, viewIdx) >= TRAINING_UPDATE ? (dow === 1 ? ['mon_p','mon_strength','stretch'] : (DAY_OF_WEEK_PLAN[dow] || []).filter(key => key !== 'grip')) : DAY_OF_WEEK_PLAN[dow] || []);
     if (sp && sp.note) box.append(el('p', {class:'alert', text: sp.note}));
+    else if (addDays(START, i) >= TRAINING_UPDATE && (dow === 2 || dow === 4)) box.append(el('p', {class:'muted', text:'Танцы. Основной хват — в понедельник.'}));
     else if (OTHER_DAYS[dow]) box.append(el('p', {class:'muted', text: OTHER_DAYS[dow]}));
     if (!keys.length) return;
     keys.forEach(k => {
@@ -1065,7 +1071,10 @@ const POSES = {
     '2026-11-09': {note:'С сегодня — рекомпозиция: норма 2700, белок 140–160, один свободный приём в неделю. Замеров больше нет: обычная тренировка, прибавляй вес в подтягиваниях и брусьях.'},
   };
   const specialOf = i => SPECIAL[dayIso(i)] || null;
-  const schedFor = i => { const s = specialOf(i); return s && s.sched ? s.sched : (i >= 35 ? SCHED2 : SCHED)[i%7]; };
+  const schedFor = i => { const s = specialOf(i); if (s && s.sched) return s.sched;
+    const day = i % 7, sessions = (i >= 35 ? SCHED2 : SCHED)[day];
+    if (addDays(START, i) < TRAINING_UPDATE) return sessions;
+    return sessions.filter(x => !x.k.endsWith('_grip')).map(x => x.k === 'mon_h' ? {k:'mon_strength', t:'Ноги и тяга', w:2} : x); };
   // water and glycogen swings: after the march (30 Oct – 4 Nov) and after the weigh-in (28–30 Nov)
   const WEIGHT_SKIPS = [[25, 30], [54, 56]];
   const skipW = j => WEIGHT_SKIPS.some(([a, b]) => j >= a && j <= b);
@@ -1229,37 +1238,18 @@ const POSES = {
     // weight: average of this period vs the 7 days before it, as kg per week
     const cur = avgRange(P.a, last), prev = avgRange(Math.max(P.a - 7, WATER_FLOOR), P.a - 1);
     let rate = null;
-    if (cur && prev && cur.n >= 2 && cur.c - prev.c >= 3) rate = (cur.v - prev.v) / ((cur.c - prev.c)/7);
+    if (cur && prev && cur.n >= 3 && prev.n >= 3 && phaseAt(P.a - 7).from === phaseAt(P.a).from && cur.c - prev.c >= 3) rate = (cur.v - prev.v) / ((cur.c - prev.c)/7);
     const parts = [
       {k:'train', w:0.4, v: plan ? got/plan : null},
       {k:'food',  w:0.3, v: logged ? sc/logged : null},
-      {k:'weight',w:0.3, v: rate == null ? null : (isHold(P.a) ? scoreHold(rate) : scoreRate(rate))},
+      {k:'weight',w:0.3, v: rate == null ? null : (phaseAt(P.a).type === 'gain' ? (rate >= GAIN_RATE[0] && rate <= GAIN_RATE[1] ? 1 : 0.5) : isHold(P.a) ? scoreHold(rate) : scoreRate(rate))},
     ];
     const have = parts.filter(p => p.v != null);
     const score = have.length >= 2 ? Math.round(100 * have.reduce((s,p) => s + p.w*p.v, 0) / have.reduce((s,p) => s + p.w, 0)) : null;
-    // recommendation
-    let rec = '';
-    const prevS = k > 0 && final ? summarize(k-1) : null;
     const recomp = isHold(P.a);
-    if (rate == null) rec = 'Мало взвешиваний, чтобы оценить вес: нужно 3–4 утренних за неделю.';
-    else if (recomp){
-      if (rate >= -0.3 && rate <= 0.15) rec = 'Вес держится — как и нужно на этом этапе. Ничего не меняй, растим силовые.';
-      else if (rate > 0.15){
-        if (sum >= 1000) rec = 'Вес растёт из-за переборов: ' + signed(sum) + ' ккал сверх нормы и свободного приёма. Норму не трогай, убери лишние переборы.';
-        else if (prevS && prevS.rate != null && prevS.rate > 0.15) rec = 'Вес растёт второй период подряд. Если и талия прибавила — снизь норму до ' + (KCAL - 150) + '.';
-        else rec = 'Вес чуть вырос. Смотри на талию: если она не растёт, это вода или мышцы. Подожди неделю.';
-      } else rec = (sum <= -1000 ? 'Вес уходит, потому что недоедал. ' : 'Вес уходит быстрее, чем нужно. ') + 'Добавь 100–150 ккал.';
-    }
-    else if (rate <= -0.15 && rate >= -0.5) rec = 'Темп в плане. Ничего не меняй.';
-    else if (rate > -0.15){
-      if (sum >= 1000) rec = 'Вес стоит из-за переборов: ' + signed(sum) + ' ккал ≈ ' + signed(sum/7700*1000).replace(/\D+$/,'') + ' г жира. Норму не снижай, убери переборы.';
-      else if (logged < Math.ceil(days*0.7)) rec = 'Калории отмечены ' + logged + ' из ' + days + ' дней — непонятно, в чём причина. Отмечай каждый день.';
-      else if (prevS && prevS.rate != null && prevS.rate > -0.15) rec = 'Питание по плану, а вес стоит второй период подряд. Снизь норму до ' + (KCAL - 150) + ' ккал.';
-      else rec = 'Питание по плану, а вес пока стоит. Подожди ещё неделю: если не сдвинется — снижай норму на 150.';
-    } else {
-      if (sum <= -1000) rec = 'Слишком быстро, потому что недоедал (' + signed(sum) + ' ккал). Ешь свою норму, иначе уйдёт сила.';
-      else rec = 'Слишком быстро при честной норме. Добавь 150 ккал, норма ' + (KCAL + 150) + '.';
-    }
+    const rec = rate == null
+      ? 'Пока мало взвешиваний для оценки темпа.'
+      : 'Тренд за неделю: ' + signed(Math.round(rate * 100) / 100) + ' кг. Устойчивость тренда проверяется на экране «Сегодня».';
     const notes = [];
     if (bigOver.some(i => i >= last - 1)) notes.push('Плотно ел в последние дни: вес в конце периода завышен водой, реальный результат лучше.');
     if (plan && got/plan < 0.75 && missed.length){
@@ -1268,7 +1258,7 @@ const POSES = {
     }
     let prot = 0, sleepSum = 0, sleepN = 0;
     const pA = Math.max(P.a, 35);
-    for (let i = pA; i <= last; i++){ const d = dayIso(i); if ((state.protein || {})[d]) prot++; const sl = (state.sleep || {})[d]; if (sl != null){ sleepSum += sl; sleepN++; } }
+    for (let i = pA; i <= last; i++){ const d = dayIso(i); if (proteinMet(d)) prot++; const sl = (state.sleep || {})[d]; if (sl != null){ sleepSum += sl; sleepN++; } }
     const dSpan = last - pA + 1;
     if (dSpan >= 3 && prot < Math.ceil(dSpan*0.7)) notes.push('Белок 140+ отмечен ' + prot + ' из ' + dSpan + ' дн. Для рельефа белок важнее калорий.');
     if (sleepN >= 3 && sleepSum/sleepN < 7) notes.push('Сон в среднем ' + kg(sleepSum/sleepN) + ' ч — мало для восстановления. Нужно 7,5–9.');
@@ -1324,7 +1314,19 @@ const POSES = {
       b.addEventListener('click', () => m === 'free' ? setKcal(i, v > 0 ? v : 700, true) : setKcal(i, m === 'ok' ? 0 : m === 'over' ? (v > 0 ? v : 300) : (v < 0 ? v : -300)));
       seg.append(b);
     });
-    wrap.append(seg);
+    const date = dayIso(i), norm = state.norms[date] ?? KCAL;
+    const total = el('input', {type:'number', min:'0', max:'20000', step:'1', inputmode:'numeric', 'aria-label':'Калории за день'});
+    total.value = v == null ? '' : norm + v;
+    total.addEventListener('change', () => {
+      if (!total.validity.valid) return;
+      if (total.value === '') setKcal(i, null);
+      else {
+        state.kcal[date] = Number(total.value) - norm;
+        state.norms[date] = norm;
+        persist(); renderSoft();
+      }
+    });
+    wrap.append(el('label', {}, ['Ккал за день ', total]), seg);
     if (mode === 'over' || mode === 'under' || mode === 'free'){
       const sign = mode === 'under' ? -1 : 1;
       const inp = el('input', {type:'number', id:'kc-' + i, step:'50', min:'50', max:'6000', inputmode:'numeric', 'aria-label':'На сколько ккал'});
@@ -1351,7 +1353,7 @@ const POSES = {
     const fr = !!state.free[dayIso(i)];
     const cls = 'kc' + (v == null ? '' : fr ? (v > FREE_LIMIT ? ' mid' : ' ok') : v === 0 ? ' ok' : Math.abs(v) > 400 ? ' bad' : ' mid') + (kcOpen === i ? ' open' : '');
     const b = el('button', {type:'button', class:cls, 'aria-label':'Калории, ' + fmtD(addDays(START, i)), text: v == null ? 'ккал' : fr ? 'своб' : v === 0 ? 'норма' : signed(v)});
-    if ((state.protein || {})[dayIso(i)]) b.classList.add('pr');
+    if (proteinMet(dayIso(i))) b.classList.add('pr');
     b.addEventListener('click', () => { kcOpen = kcOpen === i ? null : i; renderWeeks(); });
     return b;
   }
@@ -1424,13 +1426,40 @@ const POSES = {
       if (parts.length) box.append(el('p', {class:'note', text:'Lifesum · ' + parts.join(' · ')}));
       if (imported.weight != null) box.append(el('p', {class:'note', text:'Xiaomi Home · ' + kg(imported.weight) + ' кг'}));
     }
+    const date = dayIso(i);
+    box.append(dailyFields('macros', date, [
+      ['protein','Белки, г',1000], ['fat','Жиры, г',1000], ['carbs','Углеводы, г',3000]
+    ]));
+    if (i % 7 === 2 || i % 7 === 4 || state.wrestling[date]) {
+      box.append(el('h3', {text:'Борьба'}), dailyFields('wrestling', date, [
+        ['rounds','Раунды',99], ['minutes','Минуты в раундах',240], ['effort','Тяжесть, 1–10',10,1]
+      ]));
+    }
     box.append(dayExtras(i));
   }
+  function dailyFields(map, date, fields){
+    return el('div', {class:'kced-box'}, fields.map(([key, title, max, min = 0]) => {
+      const field = el('input', {type:'number', min:String(min), max:String(max), inputmode:'numeric', step:'1'});
+      field.value = state[map][date]?.[key] ?? '';
+      field.addEventListener('change', () => {
+        if (!field.validity.valid) return;
+        const values = {...state[map][date]};
+        if (field.value === '') delete values[key];
+        else values[key] = Number(field.value);
+        if (Object.keys(values).length) state[map][date] = values;
+        else delete state[map][date];
+        persist(); renderSoft();
+      });
+      return el('label', {class:'field'}, [title, field]);
+    }));
+  }
+  const proteinMet = d => state.macros[d]?.protein == null ? Boolean(state.protein[d]) : state.macros[d].protein >= 140;
   // protein (one tap) and sleep (hours) per day
   function setDay(map, i, v){ const d = dayIso(i); state[map] = state[map] || {}; if (v == null) delete state[map][d]; else state[map][d] = v; persist(); renderSoft(); }
   function dayExtras(i){
-    const d = dayIso(i), pr = !!(state.protein || {})[d], sl = (state.sleep || {})[d];
+    const d = dayIso(i), pr = !!proteinMet(d), sl = (state.sleep || {})[d];
     const pb = el('button', {type:'button', class:'chip-t prot', 'aria-pressed': pr ? 'true' : 'false', text: pr ? 'Белок 140+ ✓' : 'Белок 140+'});
+    if (state.macros[d]?.protein != null) pb.disabled = true;
     pb.addEventListener('click', () => setDay('protein', i, pr ? null : true));
     const m = el('button', {type:'button', class:'sb sm', 'aria-label':'Сна меньше', text:'−'}), p = el('button', {type:'button', class:'sb sm', 'aria-label':'Сна больше', text:'+'});
     m.addEventListener('click', () => setDay('sleep', i, sl == null ? 7 : Math.max(3, sl - 0.5)));
@@ -1514,12 +1543,12 @@ const POSES = {
     const t = idx(todayIso), cur = phaseAt(t), nextMon = t % 7 === 0 ? t : t + (7 - t % 7);
     const planned = phases().filter(p => p.from > t);
     const seg = el('div', {class:'seg'});
-    ['cut','recomp','maint'].forEach(k => {
+    ['cut','recomp','maint','gain'].forEach(k => {
       const b = el('button', {type:'button', 'aria-pressed': cur.type === k ? 'true' : 'false', text: PHASE_NAME[k]});
       b.addEventListener('click', () => { phasePick = (k === cur.type && !planned.length) ? null : k; renderPhase(); });
       seg.append(b);
     });
-    box.append(seg, el('p', {class:'note', text:'Сейчас: ' + PHASE_NAME[cur.type] + ' с ' + fmtD(addDays(START, cur.from)) + '. Обычная норма: сушка ' + PHASE_KCAL.cut + ', рекомпозиция ' + PHASE_KCAL.recomp + ', поддержка ' + PHASE_KCAL.maint + ' ккал.'}));
+    box.append(seg, el('p', {class:'note', text:'Сейчас: ' + PHASE_NAME[cur.type] + ' с ' + fmtD(addDays(START, cur.from)) + '. Дневная норма: ' + KCAL + ' ккал.'}));
     planned.forEach(p => {
       const cancel = el('button', {type:'button', class:'linkbtn', text:'Отменить'});
       cancel.addEventListener('click', () => {
@@ -1575,7 +1604,7 @@ const POSES = {
     const s = parseFloat(state.settings && state.settings.startKg);
     START_KG = isNaN(s) ? 74.0 : s;
     const g = parseFloat(state.settings && state.settings.goalKg);
-    GOAL_KG = isNaN(g) ? Math.round((START_KG - 2.5)*10)/10 : g;
+    GOAL_KG = isNaN(g) ? 70 : g;
     $('in-start').value = START_KG; $('in-goal').value = GOAL_KG;
     const kc = parseInt(state.settings && state.settings.kcal, 10);
     KCAL = isNaN(kc) ? 2700 : kc; $('in-kcal').value = KCAL;
@@ -1653,6 +1682,8 @@ const POSES = {
         state.sets = Object.assign({}, state.sets, p.sets || {});
         state.health = Object.assign({}, state.health, p.health || {});
         state.sleepTimes = Object.assign({}, state.sleepTimes, p.sleepTimes || {});
+        state.macros = Object.assign({}, state.macros, p.macros || {});
+        state.wrestling = Object.assign({}, state.wrestling, p.wrestling || {});
         if (p.phases) state.phases = p.phases;
         const seen = new Set(state.history.map(h => h.at + h.type + (h.key || '')));
         state.history = state.history.concat((p.history || []).filter(h => !seen.has(h.at + h.type + (h.key || '')))).sort((x, y) => x.at < y.at ? -1 : 1);
@@ -1756,12 +1787,12 @@ const POSES = {
   // Holds and stretches run on their own; rep sets wait for one tap anywhere, then rest counts down.
   // A workout chains every exercise of a plan block and marks the session done at the end.
   const TIMED = new Set(['hs','fl','lsit','lsitb','couch','halfsplit','lunge','split','standsplit','pinch','khold','splitwarm']);
-  const SIDE = {khold:'arm', pistol:'leg', rdl:'leg', couch:'leg', halfsplit:'leg', lunge:'leg', split:'leg', standsplit:'leg', row:'arm', pinch:'arm'};
+  const SIDE = {split_squat:'leg', hinge:'leg', khold:'arm', pistol:'leg', rdl:'leg', couch:'leg', halfsplit:'leg', lunge:'leg', split:'leg', standsplit:'leg', row:'arm', pinch:'arm'};
   const REST = {khold:30, splitwarm:5, ctb:150, wpull:150, dips:150, pullp:150, dipss:150, pistol:120, rdl:90, pike:90, pplan:90, t2b:90, row:75, bandext:45,
     hs:60, fl:90, lsit:60, lsitb:60, pinch:60, towel:90, ftip:60, couch:15, halfsplit:15, lunge:15, split:20, standsplit:15};
   const STRETCH = new Set(['couch','halfsplit','lunge','split','standsplit']);
-  const WEIGHTED = new Set(['wpull','dips','pullp','dipss','rdl','row','pistol']);
-  const PLAN_SESS = {mon_p:['mon_p'], mon_h:['mon_h'], stretch:['mon_split'], wrest:['_hs','_split'], grip:['_grip'], thu_str:['thu_str'], sat:['sat_p']};
+  const WEIGHTED = new Set(['goblet','split_squat','hinge','wpull','dips','pullp','dipss','rdl','row','pistol']);
+  const PLAN_SESS = {mon_strength:['mon_strength'], mon_p:['mon_p'], mon_h:['mon_h'], stretch:['mon_split'], wrest:['_hs','_split'], grip:['_grip'], thu_str:['thu_str'], sat:['sat_p']};
   function timerPlan(k, week){
     const e = EX[k]; if (!e) return null;
     const txt = e.t[stageOf(week)];
@@ -1811,6 +1842,7 @@ const POSES = {
     state.weeks[id] = cur; persist(); renderSoft();
   }
   function lastKg(k){
+    if (k === 'hinge' && !Object.values(state.sets).some(xs => xs.some(x => x.ex === k))) return lastKg('rdl');
     const ds = Object.keys(state.sets || {}).sort().reverse();
     for (const d of ds){ const xs = state.sets[d].filter(x => x.ex === k && x.kg != null); if (xs.length) return xs[xs.length-1].kg; }
     const m = (EX[k] && EX[k].t[stageOf(curWeek)] || '').match(/(\d+(?:[.,]\d+)?)\s*кг/);
@@ -1819,7 +1851,7 @@ const POSES = {
   function recordSet(entry){
     state.sets = state.sets || {};
     const d = dayIso(TM.day != null ? TM.day : nowIdx);
-    state.sets[d] = (state.sets[d] || []).concat([Object.assign({at: new Date().toISOString()}, entry)]);
+    state.sets[d] = (state.sets[d] || []).concat([Object.assign({at: new Date().toISOString(), run: TM.run}, entry)]);
     TM.logged++; persist();
   }
 
@@ -1866,7 +1898,7 @@ const POSES = {
     TM.mode = 'workout'; TM.plan = plan; TM.cfg = null;
     TM.day = viewIdx;
     TM.list = plan.ex.map(k => planFor(k, viewWeek())).filter(Boolean);
-    TM.sel = TM.list.map(() => true);
+    TM.sel = TM.list.map(x => plan.k !== 'mon_strength' || !['split_squat','band_row','towel'].includes(x.k));
     openOverlay(); renderWorkoutSetup();
   }
   function closeTimer(){
@@ -1927,7 +1959,7 @@ const POSES = {
   }
   function startRun(steps, intro){
     try { TM.ac = TM.ac || new (window.AudioContext || window.webkitAudioContext)(); TM.ac.resume(); } catch(e){}
-    TM.steps = steps; TM.i = -1; TM.paused = false; TM.logged = 0; TM.kgFor = {};
+    TM.run = new Date().toISOString(); TM.steps = steps; TM.i = -1; TM.paused = false; TM.logged = 0; TM.kgFor = {};
     wake(true);
     $('tm').className = 'tm run';
     say(intro);
@@ -1937,7 +1969,7 @@ const POSES = {
   const STEP_LABEL = {prep:'Приготовься', next:'Дальше', work:'Работа', reps:'Подход', rest:'Отдых', switch:'Смена стороны', task:'Задание', done:'Готово'};
   function finishStep(skipped){
     const s = TM.steps[TM.i]; if (!s || !s.cfg) return;
-    if (s.type === 'reps' && !skipped) { recordSet({ex:s.cfg.k, set:s.set, side:s.side || null, reps:TM.rep, kg: WEIGHTED.has(s.cfg.k) ? TM.kg : null}); TM.kgFor[s.cfg.k] = TM.kg; }
+    if (s.type === 'reps' && !skipped) { recordSet({ex:s.cfg.k, set:s.set, side:s.side || null, reps:TM.rep, rir:TM.rir, kg: WEIGHTED.has(s.cfg.k) ? TM.kg : null}); TM.kgFor[s.cfg.k] = TM.kg; }
     if (s.type === 'work'){
       if (TM.paused) TM.pauseAcc += Date.now() - TM.pauseAt;
       const secs = Math.round((Date.now() - TM.workStart - TM.pauseAcc)/1000);
@@ -1955,7 +1987,7 @@ const POSES = {
     const c = s.cfg, last = c && s.set === c.sets;
     if (s.type === 'work'){ TM.workStart = Date.now(); TM.pauseAcc = 0; beep(880, 450); say((last ? 'Последний подход. ' : 'Подход ' + s.set + '. ') + (s.side || 'Работа')); }
     else if (s.type === 'reps'){
-      TM.rep = s.reps; TM.kg = WEIGHTED.has(c.k) ? (TM.kgFor[c.k] != null ? TM.kgFor[c.k] : lastKg(c.k)) : 0;
+      TM.rir = null; TM.rep = s.reps; TM.kg = WEIGHTED.has(c.k) ? (TM.kgFor[c.k] != null ? TM.kgFor[c.k] : lastKg(c.k)) : 0;
       beep(880, 450); say((last ? 'Последний подход. ' : 'Подход ' + s.set + '. ') + (s.side ? s.side + '. ' : '') + s.reps + ' ' + repsW(s.reps));
     }
     else if (s.type === 'rest'){ beep(440, 450); say('Отдых ' + s.dur + ' ' + plural(s.dur, 'секунда', 'секунды', 'секунд')); }
@@ -2041,7 +2073,22 @@ const POSES = {
     if (s.type === 'reps'){
       const adj = el('div', {class:'tm-adj'}, [adjRow('Сделал', TM.rep, () => { TM.rep = Math.max(0, TM.rep - 1); render(); }, () => { TM.rep++; render(); })]);
       if (WEIGHTED.has(c.k)) adj.append(adjRow('Вес', kgTxt(TM.kg), () => { TM.kg = Math.max(0, Math.round((TM.kg - 2.5)*10)/10); render(); }, () => { TM.kg = Math.round((TM.kg + 2.5)*10)/10; render(); }));
-      box.append(adj);
+      const rir = el('div', {class:'seg', 'aria-label':'Повторы в запасе'});
+      ['0','1','2','3+'].forEach(value => {
+        const button = el('button', {type:'button', 'aria-pressed':String(TM.rir === value), text:value});
+        button.addEventListener('click', () => { TM.rir = TM.rir === value ? null : value; render(); });
+        rir.append(button);
+      });
+      box.append(adj, el('p', {class:'tm-hint', text:'Повторы в запасе'}), rir);
+    }
+    if (s.type === 'reps' && s.set === 1) {
+      const earlier = Object.keys(state.sets).filter(date => date < dayIso(TM.day)).sort().reverse();
+      for (const date of earlier) {
+        const previous = state.sets[date].find(x => x.ex === c.k && x.reps != null && x.side === (s.side || null));
+        if (!previous) continue;
+        box.append(el('p', {class:'tm-hint', text:'В прошлый раз: ' + setTxt(previous)}));
+        break;
+      }
     }
     const nx = TM.steps.slice(TM.i + 1).find(x => x.type !== 'done');
     if (nx && s.type !== 'done') box.append(el('p', {class:'tm-next', text:'Дальше: ' + stepDesc(nx)}));
@@ -2076,7 +2123,7 @@ const POSES = {
       const v = kcalOf(i), sp = specialOf(i);
       if (v != null && !(sp && sp.kx)){ kl++; ks += v; }
       const d = dayIso(i);
-      if ((state.protein || {})[d]) prot++;
+      if (proteinMet(d)) prot++;
       const sl = (state.sleep || {})[d]; if (sl != null){ slS += sl; slN++; }
       sets += ((state.sets || {})[d] || []).length;
     }
@@ -2114,7 +2161,7 @@ const POSES = {
     });
     return Object.values(out);
   }
-  const setTxt = x => x.secs != null ? x.secs + ' с' : (x.reps || 0) + ' ' + repsW(x.reps || 0) + (x.kg ? ' · +' + String(x.kg).replace('.', ',') + ' кг' : '');
+  const setTxt = x => (x.secs != null ? x.secs + ' с' : (x.reps || 0) + ' ' + repsW(x.reps || 0) + (x.kg ? ' · +' + String(x.kg).replace('.', ',') + ' кг' : '')) + (x.rir != null ? ' · запас ' + x.rir : '');
   const setScore = x => x.secs != null ? x.secs : (x.reps || 0) * (1 + (x.kg || 0)/40);
   function sparkline(vals){
     const W = 110, H = 28;
@@ -2129,6 +2176,29 @@ const POSES = {
     const stats = []; for (let n = 1; n <= curWeek; n++){ const st = weekStats(n); if (st) stats.push(st); }
     miniChart($('pc-weight'), stats.map(x => ({n:x.n, v:x.w})), 'кг');
     miniChart($('pc-waist'), stats.map(x => ({n:x.n, v:x.waist})), 'см');
+    const review = $('week-review'); review.textContent = '';
+    const lists = { 'Ноги':['goblet','split_squat','hinge','pistol','rdl'], 'Тяга':['row','band_row','wpull','ctb','pullp'], 'Жим':['dips','dipss','pike'], 'Корпус':['lsit','lsitb','t2b','fl'], 'Хват':['khold','towel','pinch','ftip'] };
+    const dates = Array.from({length:7}, (_, i) => dayIso((curWeek - 1) * 7 + i)).filter(date => date <= todayIso);
+    const sets = dates.flatMap(date => (state.sets[date] || []).map(x => ({...x, date}))).filter(x => !x.task);
+    const countSets = keys => new Set(sets.filter(x => keys.includes(x.ex)).map(x => {
+      const session = x.run || (x.side ? '' : x.at);
+      return [x.date,session,x.ex,x.set].join('|');
+    })).size;
+    const average = (values, unit) => values.length ? kg(values.reduce((sum,value) => sum + value, 0)/values.length) + ' ' + unit + ' (' + values.length + ' дн.)' : '—';
+    const current = stats.at(-1), previous = stats.at(-2);
+    const calories = dates.filter(date => typeof state.kcal[date] === 'number').map(date => state.kcal[date] + (state.norms[date] ?? KCAL));
+    const wrestling = dates.map(date => state.wrestling[date]).filter(Boolean);
+    const rounds = wrestling.reduce((sum,x) => sum + (x.rounds || 0), 0);
+    const minutes = wrestling.reduce((sum,x) => sum + (x.minutes || 0), 0);
+    const reviewLines = [
+      ['Вес и талия', kg(current?.w) + ' кг · ' + kg(current?.waist) + ' см'],
+      ['Питание', average(calories,'ккал') + ' · белок ' + average(dates.map(date => state.macros[date]?.protein).filter(Number.isFinite),'г')],
+      ['Сон', average(dates.map(date => state.sleep[date]).filter(Number.isFinite),'ч')],
+      ['Рабочие подходы', Object.entries(lists).map(([name, keys]) => name + ' ' + countSets(keys)).join(' · ')],
+      ['Борьба', wrestling.length ? rounds + ' раундов · ' + minutes + ' мин · тяжесть ' + average(wrestling.map(x => x.effort).filter(Number.isFinite),'/10') : '—']
+    ];
+    review.append(el('h3', {text:'Текущая неделя'}), ...reviewLines.map(([label, value]) => el('p', {}, [el('b', {text:label + ' · '}), value])));
+    if (previous?.w != null && current?.w != null) review.append(el('p', {class:'note', text:'Разница средних с прошлой неделей: ' + kg(current.w - previous.w) + ' кг.'}));
     // weekly table
     const tb = $('pt-weeks'); tb.textContent = '';
     tb.append(el('thead', {}, el('tr', {}, ['Нед','Вес','Талия','Трен.','Ккал','Белок','Сон','Подх.'].map(h => el('th', {text:h})))));
@@ -2166,7 +2236,7 @@ const POSES = {
   }
 
   // ---------- training page ----------
-  let dayKey = (new Date().getDay() === 6) ? 'sat' : 'mon_p';
+  let dayKey = (new Date().getDay() === 6) ? 'sat' : addDays(START, nowIdx) >= TRAINING_UPDATE ? 'mon_strength' : 'mon_p';
   function renderTrain(){
     const seg = $('day-seg'); seg.textContent = '';
     DAYS_PLAN.forEach(d => { const b = el('button', {type:'button', role:'tab', 'aria-pressed': d.k===dayKey ? 'true' : 'false', text: d.title.replace(' · ', ', ')}); b.addEventListener('click', () => { dayKey = d.k; renderTrain(); }); seg.append(b); });
@@ -2193,7 +2263,7 @@ const POSES = {
   let loaded = false;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw){ const p = JSON.parse(raw); state.log = p.log || {}; state.weeks = p.weeks || {}; state.tests = p.tests || {}; state.settings = p.settings || {}; state.kcal = p.kcal || {}; state.march = p.march || {}; state.free = p.free || {}; state.norms = p.norms || {}; state.history = p.history || []; ['phases','sets','protein','sleep','health','sleepTimes'].forEach(k => { if (p[k]) state[k] = p[k]; }); loaded = true; }
+    if (raw){ const p = JSON.parse(raw); state.log = p.log || {}; state.weeks = p.weeks || {}; state.tests = p.tests || {}; state.settings = p.settings || {}; state.kcal = p.kcal || {}; state.march = p.march || {}; state.free = p.free || {}; state.norms = p.norms || {}; state.history = p.history || []; ['phases','sets','protein','sleep','health','sleepTimes','macros','wrestling'].forEach(k => { if (p[k]) state[k] = p[k]; }); loaded = true; }
   } catch(e){}
   if (!loaded){ state.log = Object.assign({}, SEED.log); persist(); }
   function migrateWeeks(){ let ch = false; Object.values(state.weeks).forEach(w => { if (!w || !w.d) return; Object.entries(MIGRATE).forEach(([o, ns]) => { if (w.d[o]) { ns.forEach(n => w.d[n] = true); delete w.d[o]; ch = true; } }); }); return ch; }
