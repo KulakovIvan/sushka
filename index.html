@@ -558,6 +558,10 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
       <p class="note" style="flex-basis:100%">От старта считается коридор цели (−0,2…−0,35 кг в неделю). Дойдя до точки пересмотра, решаешь: сушить дальше или выходить на поддержку.</p>
     </div>
     <div class="backup">
+      <label class="btn ghost filebtn">Импорт из «Здоровья»<input type="file" id="health-import" accept=".json,application/json" aria-label="Выбрать файл данных из Здоровья"></label>
+      <span class="note" id="health-note" role="status"></span>
+    </div>
+    <div class="backup">
       <button class="btn" type="button" id="btn-export">Сохранить копию</button>
       <label class="btn ghost filebtn">Восстановить из файла<input type="file" id="in-import" accept=".json,application/json" aria-label="Выбрать файл копии"></label>
       <span class="note" id="backup-note"></span>
@@ -769,7 +773,7 @@ const POSES = {
     {k:'can', name:'Банка', sub:'кольцо / крышка пустой / полной', goal:'крышка с полной'},
   ];
 
-  const state = { log:{}, weeks:{}, tests:{}, settings:{}, kcal:{}, march:{}, free:{}, norms:{}, history:[], phases:[], sets:{}, protein:{}, sleep:{} };
+  const state = { log:{}, weeks:{}, tests:{}, settings:{}, kcal:{}, march:{}, free:{}, norms:{}, history:[], phases:[], sets:{}, protein:{}, sleep:{}, health:{}, sleepTimes:{} };
   const readOnly = false;
   const KEY = 'sushka-v1';
   const SEED = { log: { '2026-10-05': {date:'2026-10-05', kg:76.4, waist:82.5} } };
@@ -858,33 +862,23 @@ const POSES = {
     const v = $('verdict');
     const ti = idx(todayIso);
     if (skipW(ti)){ v.innerHTML = '<b>Марш:</b> вес с 30 октября по 4 ноября не учитывается — вода и гликоген сильно его качают. Взвешивайся как обычно, выводы вернутся с 5 ноября.'; return; }
-    const pNow = phaseAt(ti);
-    if (pNow.type !== 'cut'){
-      const base = phaseBase(pNow), last7 = avgRange(ti - 6, ti), w = HOLD_W[pNow.type], nm = PHASE_NAME[pNow.type];
-      if (base == null || !last7) { v.innerHTML = '<b>' + nm + ':</b> норма ' + KCAL + ', белок 140–160 г. Точка отсчёта веса — средний со среды по воскресенье первой недели этапа: взвешивайся утром.'; return; }
-      const d = last7.v - base;
-      v.innerHTML = Math.abs(d) <= w ? '<b>Вес держится</b> (' + (d >= 0 ? '+' : '−') + kg(Math.abs(d)) + ' от точки отсчёта) — так и надо. Растим силовые.'
-        : d > 0 ? '<b>Вес выше точки отсчёта</b> на ' + kg(d) + ' кг. Если так две недели и талия растёт — норма −150. После переедания сначала подожди 3–5 дней.'
-        : '<b>Вес ниже точки отсчёта</b> на ' + kg(-d) + ' кг — для этапа «' + nm.toLowerCase() + '» быстро. Добавь 100–150 ккал.';
+    const phase = phaseAt(ti);
+    const windows = [0, 1, 2].map(week => entries()
+      .filter(e => { const day = idx(e.date); return day >= phase.from && !skipW(day) && day <= ti - 7 * week && day > ti - 7 * (week + 1); })
+      .map(e => e.kg).sort((a,b) => a-b));
+    if (windows.some(xs => xs.length < 3)) {
+      v.textContent = 'Собираем базу. Для оценки темпа нужны три недели с хотя бы тремя взвешиваниями в каждой.';
       return;
     }
-    const list = entries().filter(e => !skipW(idx(e.date))); if (list.length < 2){ v.innerHTML = '<b>Пока мало данных.</b> Взвешивайся 3–4 раза в неделю утром натощак, вывод появится сам.'; return; }
-    const last = list[list.length-1], li = idx(last.date);
-    const cur = list.filter(e => idx(e.date) > li-7).map(e=>e.kg), prev = list.filter(e => idx(e.date) > li-14 && idx(e.date) <= li-7).map(e=>e.kg);
-    const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
-    const [lo, hi] = band(curWeek);
-    let msg;
-    if (prev.length){
-      const d = avg(cur) - avg(prev);
-      if (d < -0.6) msg = '<b>Слишком быстро:</b> −' + kg(-d) + ' кг за неделю. Если это не вода после читмила — добавь 150–200 ккал.';
-      else if (d <= -0.15) msg = '<b>В плане:</b> −' + kg(-d) + ' кг за неделю. Калории не трогай.';
-      else if (d < 0.15) msg = '<b>Вес стоит.</b> Если так вторую неделю подряд — убери 150 ккал или добавь шагов.';
-      else msg = '<b>Вес вырос</b> на ' + kg(d) + ' кг за неделю. После читмила подожди 3–5 дней, иначе убери 150 ккал.';
-    } else {
-      const a = avg(cur);
-      msg = a <= hi ? '<b>Ниже коридора или в нём.</b> Калории не трогай, оцени в воскресенье.' : (curWeek === 1 ? '<b>Слив воды:</b> до ' + kg(START_KG) + ' осталось ' + kg(a-START_KG) + ' кг. Без читмилов, калории не трогай, смотри в воскресенье.' : '<b>Выше коридора</b> на ' + kg(a-hi) + ' кг. После читмила это вода, подожди до воскресенья.');
-    }
-    v.innerHTML = msg;
+    const median = xs => (xs[Math.floor((xs.length - 1) / 2)] + xs[Math.floor(xs.length / 2)]) / 2;
+    const [current, previous, earlier] = windows.map(median);
+    const change = current - previous, prior = previous - earlier;
+    const fast = phase.type === 'cut' ? -0.6 : -0.3;
+    const slow = phase.type === 'cut' ? -0.15 : 0.3;
+    const trend = 'Тренд веса за неделю: ' + (change > 0 ? '+' : '') + kg(change) + ' кг.';
+    if (change < fast && prior < fast) v.textContent = trend + ' Снижение держится две недели. Проверь записи и пересмотри норму калорий.';
+    else if (change >= slow && prior >= slow) v.textContent = trend + ' Тенденция повторилась две недели. Сверь талию, питание и силовые перед сменой нормы.';
+    else v.textContent = trend + ' Пока наблюдаем по недельным замерам.';
   }
   // Day being viewed on «Сегодня». Before 4 a.m. it opens on yesterday: late workouts belong to the day they started.
   const nowIdx = idx(todayIso);
@@ -1423,6 +1417,13 @@ const POSES = {
     const sp = specialOf(i);
     if (sp && sp.kx) box.append(el('h2', {text:ttl}), row, el('p', {class:'note', text: sp.kx === 'сгон' ? 'Калории сегодня не идут в оценку: «сухой» день перед взвешиванием, около 2000 ккал, мало соли и клетчатки.' : sp.kx === 'соревн' ? 'День соревнований: калории не считаются. После взвешивания ешь и пей нормально.' : sp.kx === 'марш' ? 'Калории сегодня не считаются: ешь столько, сколько нужно для марша.' : sp.kx === 'загр' ? 'Калории сегодня не идут в оценку: это загрузка перед маршем, +300–500 углеводами.' : 'Калории сегодня не идут в оценку: восстановление, около 2900 ккал.'}));
     else box.append(el('h2', {text:ttl}), row, el('div', {class:'kced-title', text:(isToday ? 'Калории сегодня' : 'Калории за ' + fmtD(addDays(START, i))) + ' · норма ' + KCAL}), kcalEditor(i));
+    const imported = state.health[dayIso(i)];
+    if (imported) {
+      const fields = [['kcal','ккал'], ['protein','г белка'], ['fat','г жиров'], ['carbs','г углеводов']];
+      const parts = fields.filter(([key]) => imported[key] != null).map(([key, unit]) => kg(imported[key], key === 'kcal' ? 0 : 1) + ' ' + unit);
+      if (parts.length) box.append(el('p', {class:'note', text:'Lifesum · ' + parts.join(' · ')}));
+      if (imported.weight != null) box.append(el('p', {class:'note', text:'Xiaomi Home · ' + kg(imported.weight) + ' кг'}));
+    }
     box.append(dayExtras(i));
   }
   // protein (one tap) and sleep (hours) per day
@@ -1435,7 +1436,28 @@ const POSES = {
     m.addEventListener('click', () => setDay('sleep', i, sl == null ? 7 : Math.max(3, sl - 0.5)));
     p.addEventListener('click', () => setDay('sleep', i, sl == null ? 7.5 : Math.min(12, sl + 0.5)));
     const sleepBox = el('div', {class:'sleep'}, [el('span', {class:'sl', text:'Сон'}), m, el('span', {class:'sv', text: sl == null ? 'не отм.' : String(sl).replace('.', ',') + ' ч'}), p]);
-    return el('div', {class:'extras'}, [pb, sleepBox]);
+    const times = state.sleepTimes[d] || {};
+    const bedtime = el('input', {type:'time', 'aria-label':'Отбой'});
+    const wake = el('input', {type:'time', 'aria-label':'Подъём'});
+    bedtime.value = times.bedtime || '';
+    wake.value = times.wake || '';
+    function saveTimes(){
+      const previouslyComplete = Boolean(times.bedtime && times.wake);
+      state.sleepTimes[d] = {bedtime:bedtime.value, wake:wake.value};
+      if (bedtime.value && wake.value) {
+        const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+        const elapsed = (minutes(wake.value) - minutes(bedtime.value) + 1440) % 1440;
+        if (elapsed) state.sleep[d] = Math.round(elapsed / 6) / 10;
+        else if (previouslyComplete) delete state.sleep[d];
+      } else if (previouslyComplete) delete state.sleep[d];
+      persist(); renderSoft();
+    }
+    bedtime.addEventListener('change', saveTimes);
+    wake.addEventListener('change', saveTimes);
+    const timeBox = el('div', {class:'sleep'}, [
+      el('label', {}, ['Отбой ', bedtime]), el('label', {}, ['Подъём ', wake])
+    ]);
+    return el('div', {class:'extras'}, [pb, sleepBox, timeBox]);
   }
   function renderSums(){
     const t = idx(todayIso);
@@ -1629,6 +1651,8 @@ const POSES = {
         state.protein = Object.assign({}, state.protein, p.protein || {});
         state.sleep = Object.assign({}, state.sleep, p.sleep || {});
         state.sets = Object.assign({}, state.sets, p.sets || {});
+        state.health = Object.assign({}, state.health, p.health || {});
+        state.sleepTimes = Object.assign({}, state.sleepTimes, p.sleepTimes || {});
         if (p.phases) state.phases = p.phases;
         const seen = new Set(state.history.map(h => h.at + h.type + (h.key || '')));
         state.history = state.history.concat((p.history || []).filter(h => !seen.has(h.at + h.type + (h.key || '')))).sort((x, y) => x.at < y.at ? -1 : 1);
@@ -1639,6 +1663,67 @@ const POSES = {
       ev.target.value = '';
     };
     r.readAsText(f);
+  });
+
+  // One snapshot per day. Health data stays on this device.
+  function readHealthDays(payload){
+    if (!payload || payload.format !== 'forma-health-v1' || !Array.isArray(payload.days) || !payload.days.length) throw new Error('format');
+    const limits = {kcal:[0,20000], protein:[0,1000], fat:[0,1000], carbs:[0,3000], weight:[25,350]};
+    const days = new Map();
+    for (const row of payload.days) {
+      if (!row || typeof row.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+          iso(parse(row.date)) !== row.date || row.date > todayIso || idx(row.date) < 0 || days.has(row.date)) throw new Error('date');
+      const values = {};
+      for (const [key, [min, max]] of Object.entries(limits)) {
+        const value = row[key];
+        if (value == null) continue;
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw new Error(key);
+        values[key] = value;
+      }
+      if (!Object.keys(values).length) throw new Error('empty');
+      days.set(row.date, values);
+    }
+    return days;
+  }
+
+  function applyHealthDays(days){
+    const changes = {health:{...state.health}, log:{...state.log}, kcal:{...state.kcal}, norms:{...state.norms}, protein:{...state.protein}};
+    for (const [date, values] of days) {
+      const previous = changes.health[date] || {};
+      const {weight, ...nutrition} = values;
+      const hasNutrition = Object.keys(nutrition).length > 0;
+      changes.health[date] = {...(hasNutrition ? {weight:previous.weight} : previous), ...values};
+      if (weight != null) changes.log[date] = {...changes.log[date], date, kg:weight};
+      if (values.kcal != null) {
+        const norm = changes.norms[date] ?? KCAL;
+        changes.norms[date] = norm;
+        changes.kcal[date] = Math.round(values.kcal - norm);
+      } else if (hasNutrition && previous.kcal != null &&
+                 changes.kcal[date] === Math.round(previous.kcal - changes.norms[date])) {
+        delete changes.kcal[date];
+      }
+      if (values.protein != null) changes.protein[date] = values.protein >= 140;
+      else if (hasNutrition && previous.protein != null && changes.protein[date] === (previous.protein >= 140)) delete changes.protein[date];
+    }
+    localStorage.setItem(KEY, JSON.stringify({...state, ...changes}));
+    Object.assign(state, changes);
+  }
+
+  $('health-import').addEventListener('change', async event => {
+    const input = event.currentTarget, file = input.files[0], status = $('health-note');
+    if (!file) return;
+    input.disabled = true;
+    try {
+      const days = readHealthDays(JSON.parse(await file.text()));
+      applyHealthDays(days);
+      renderAll(); renderProgress(); prefillKg();
+      status.textContent = 'Импортировано дней: ' + days.size;
+    } catch (error) {
+      status.textContent = 'Не удалось импортировать. Проверь файл команды и доступ Safari к хранилищу.';
+    } finally {
+      input.value = '';
+      input.disabled = false;
+    }
   });
 
   // ---------- form ----------
@@ -2108,7 +2193,7 @@ const POSES = {
   let loaded = false;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw){ const p = JSON.parse(raw); state.log = p.log || {}; state.weeks = p.weeks || {}; state.tests = p.tests || {}; state.settings = p.settings || {}; state.kcal = p.kcal || {}; state.march = p.march || {}; state.free = p.free || {}; state.norms = p.norms || {}; state.history = p.history || []; ['phases','sets','protein','sleep'].forEach(k => { if (p[k]) state[k] = p[k]; }); loaded = true; }
+    if (raw){ const p = JSON.parse(raw); state.log = p.log || {}; state.weeks = p.weeks || {}; state.tests = p.tests || {}; state.settings = p.settings || {}; state.kcal = p.kcal || {}; state.march = p.march || {}; state.free = p.free || {}; state.norms = p.norms || {}; state.history = p.history || []; ['phases','sets','protein','sleep','health','sleepTimes'].forEach(k => { if (p[k]) state[k] = p[k]; }); loaded = true; }
   } catch(e){}
   if (!loaded){ state.log = Object.assign({}, SEED.log); persist(); }
   function migrateWeeks(){ let ch = false; Object.values(state.weeks).forEach(w => { if (!w || !w.d) return; Object.entries(MIGRATE).forEach(([o, ns]) => { if (w.d[o]) { ns.forEach(n => w.d[n] = true); delete w.d[o]; ch = true; } }); }); return ch; }
