@@ -1430,11 +1430,6 @@ const POSES = {
     box.append(dailyFields('macros', date, [
       ['protein','Белки, г',1000], ['fat','Жиры, г',1000], ['carbs','Углеводы, г',3000]
     ]));
-    if (i % 7 === 2 || i % 7 === 4 || state.wrestling[date]) {
-      box.append(el('h3', {text:'Борьба'}), dailyFields('wrestling', date, [
-        ['rounds','Раунды',99], ['minutes','Минуты в раундах',240], ['effort','Тяжесть, 1–10',10,1]
-      ]));
-    }
     box.append(dayExtras(i));
   }
   function dailyFields(map, date, fields){
@@ -2187,15 +2182,11 @@ const POSES = {
     const average = (values, unit) => values.length ? kg(values.reduce((sum,value) => sum + value, 0)/values.length) + ' ' + unit + ' (' + values.length + ' дн.)' : '—';
     const current = stats.at(-1), previous = stats.at(-2);
     const calories = dates.filter(date => typeof state.kcal[date] === 'number').map(date => state.kcal[date] + (state.norms[date] ?? KCAL));
-    const wrestling = dates.map(date => state.wrestling[date]).filter(Boolean);
-    const rounds = wrestling.reduce((sum,x) => sum + (x.rounds || 0), 0);
-    const minutes = wrestling.reduce((sum,x) => sum + (x.minutes || 0), 0);
     const reviewLines = [
       ['Вес и талия', kg(current?.w) + ' кг · ' + kg(current?.waist) + ' см'],
       ['Питание', average(calories,'ккал') + ' · белок ' + average(dates.map(date => state.macros[date]?.protein).filter(Number.isFinite),'г')],
       ['Сон', average(dates.map(date => state.sleep[date]).filter(Number.isFinite),'ч')],
-      ['Рабочие подходы', Object.entries(lists).map(([name, keys]) => name + ' ' + countSets(keys)).join(' · ')],
-      ['Борьба', wrestling.length ? rounds + ' раундов · ' + minutes + ' мин · тяжесть ' + average(wrestling.map(x => x.effort).filter(Number.isFinite),'/10') : '—']
+      ['Рабочие подходы', Object.entries(lists).map(([name, keys]) => name + ' ' + countSets(keys)).join(' · ')]
     ];
     review.append(el('h3', {text:'Текущая неделя'}), ...reviewLines.map(([label, value]) => el('p', {}, [el('b', {text:label + ' · '}), value])));
     if (previous?.w != null && current?.w != null) review.append(el('p', {class:'note', text:'Разница средних с прошлой неделей: ' + kg(current.w - previous.w) + ' кг.'}));
