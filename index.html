@@ -1393,7 +1393,7 @@ const POSES = {
         grid
       ]);
       if (kcOpen != null && Math.floor(kcOpen/7) === wi)
-        block.append(el('div', {class:'kced-box'}, [el('div', {class:'kced-title', text:'Калории · ' + DOWF[kcOpen%7] + ', ' + fmtD(addDays(START, kcOpen))}), kcalEditor(kcOpen), dayExtras(kcOpen)]));
+        block.append(el('div', {class:'kced-box'}, [el('div', {class:'kced-title', text:'Калории · ' + DOWF[kcOpen%7] + ', ' + fmtD(addDays(START, kcOpen))}), kcalEditor(kcOpen), nutritionFields(kcOpen), sleepFields(kcOpen)]));
       block.append(el('div', {class:'wk-foot', text: cnt + ' из ' + total + ' занятий'}));
       const st = stageOf(n), det = el('details');
       det.append(el('summary', {text:'Что уметь на этой неделе'}));
@@ -1427,61 +1427,93 @@ const POSES = {
       if (imported.weight != null) box.append(el('p', {class:'note', text:'Xiaomi Home · ' + kg(imported.weight) + ' кг'}));
     }
     const date = dayIso(i);
-    box.append(dailyFields('macros', date, [
-      ['protein','Белки, г',1000], ['fat','Жиры, г',1000], ['carbs','Углеводы, г',3000]
-    ]));
-    box.append(dayExtras(i));
-  }
-  function dailyFields(map, date, fields){
-    return el('div', {class:'kced-box'}, fields.map(([key, title, max, min = 0]) => {
-      const field = el('input', {type:'number', min:String(min), max:String(max), inputmode:'numeric', step:'1'});
-      field.value = state[map][date]?.[key] ?? '';
-      field.addEventListener('change', () => {
-        if (!field.validity.valid) return;
-        const values = {...state[map][date]};
-        if (field.value === '') delete values[key];
-        else values[key] = Number(field.value);
-        if (Object.keys(values).length) state[map][date] = values;
-        else delete state[map][date];
-        persist(); renderSoft();
-      });
-      return el('label', {class:'field'}, [title, field]);
-    }));
+    box.append(nutritionFields(i), sleepFields(i));
   }
   const proteinMet = d => state.macros[d]?.protein == null ? Boolean(state.protein[d]) : state.macros[d].protein >= 140;
-  // protein (one tap) and sleep (hours) per day
-  function setDay(map, i, v){ const d = dayIso(i); state[map] = state[map] || {}; if (v == null) delete state[map][d]; else state[map][d] = v; persist(); renderSoft(); }
-  function dayExtras(i){
-    const d = dayIso(i), pr = !!proteinMet(d), sl = (state.sleep || {})[d];
-    const pb = el('button', {type:'button', class:'chip-t prot', 'aria-pressed': pr ? 'true' : 'false', text: pr ? 'Белок 140+ ✓' : 'Белок 140+'});
-    if (state.macros[d]?.protein != null) pb.disabled = true;
-    pb.addEventListener('click', () => setDay('protein', i, pr ? null : true));
-    const m = el('button', {type:'button', class:'sb sm', 'aria-label':'Сна меньше', text:'−'}), p = el('button', {type:'button', class:'sb sm', 'aria-label':'Сна больше', text:'+'});
-    m.addEventListener('click', () => setDay('sleep', i, sl == null ? 7 : Math.max(3, sl - 0.5)));
-    p.addEventListener('click', () => setDay('sleep', i, sl == null ? 7.5 : Math.min(12, sl + 0.5)));
-    const sleepBox = el('div', {class:'sleep'}, [el('span', {class:'sl', text:'Сон'}), m, el('span', {class:'sv', text: sl == null ? 'не отм.' : String(sl).replace('.', ',') + ' ч'}), p]);
-    const times = state.sleepTimes[d] || {};
-    const bedtime = el('input', {type:'time', 'aria-label':'Отбой'});
-    const wake = el('input', {type:'time', 'aria-label':'Подъём'});
-    bedtime.value = times.bedtime || '';
-    wake.value = times.wake || '';
-    function saveTimes(){
-      const previouslyComplete = Boolean(times.bedtime && times.wake);
-      state.sleepTimes[d] = {bedtime:bedtime.value, wake:wake.value};
-      if (bedtime.value && wake.value) {
-        const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-        const elapsed = (minutes(wake.value) - minutes(bedtime.value) + 1440) % 1440;
-        if (elapsed) state.sleep[d] = Math.round(elapsed / 6) / 10;
-        else if (previouslyComplete) delete state.sleep[d];
-      } else if (previouslyComplete) delete state.sleep[d];
+
+  function nutritionFields(i){
+    const date = dayIso(i);
+    const fields = [['protein','Белки, г',1000], ['fat','Жиры, г',1000], ['carbs','Углеводы, г',3000]];
+    const box = el('div', {class:'kced-box'});
+    const hasGrams = state.macros[date]?.protein != null;
+    const met = proteinMet(date);
+    const quick = el('button', {type:'button', class:'chip-t prot', 'aria-pressed':String(met), text:met ? 'Белок 140+ ✓' : 'Белок 140+'});
+    quick.disabled = hasGrams;
+    if (hasGrams) quick.title = 'Отметка рассчитана по записанным граммам';
+    quick.addEventListener('click', () => {
+      if (met) delete state.protein[date];
+      else state.protein[date] = true;
       persist(); renderSoft();
-    }
-    bedtime.addEventListener('change', saveTimes);
-    wake.addEventListener('change', saveTimes);
-    const timeBox = el('div', {class:'sleep'}, [
-      el('label', {}, ['Отбой ', bedtime]), el('label', {}, ['Подъём ', wake])
-    ]);
-    return el('div', {class:'extras'}, [pb, sleepBox, timeBox]);
+    });
+    fields.forEach(([key, title, max]) => {
+      const field = el('input', {type:'number', min:'0', max:String(max), inputmode:'numeric', step:'1'});
+      field.value = state.macros[date]?.[key] ?? '';
+      field.addEventListener('change', () => {
+        if (!field.validity.valid) return;
+        const values = {...state.macros[date]};
+        if (field.value === '') delete values[key];
+        else values[key] = Number(field.value);
+        if (Object.keys(values).length) state.macros[date] = values;
+        else delete state.macros[date];
+        persist();
+        if (key === 'protein') {
+          const metNow = proteinMet(date);
+          quick.disabled = values.protein != null;
+          quick.title = quick.disabled ? 'Отметка рассчитана по записанным граммам' : '';
+          quick.setAttribute('aria-pressed', String(metNow));
+          quick.textContent = metNow ? 'Белок 140+ ✓' : 'Белок 140+';
+        }
+      });
+      const label = el('label', {class:'field'}, [title, field]);
+      box.append(key === 'protein' ? el('div', {class:'backup'}, [label, quick]) : label);
+    });
+    return box;
+  }
+
+  function sleepFields(i){
+    const date = dayIso(i), times = state.sleepTimes[date] || {};
+    const form = el('form', {class:'kced-box'});
+    const status = el('p', {class:'note', role:'status'});
+    const initial = state.sleep[date];
+    status.textContent = initial == null ? '' : 'Записано: ' + kg(initial) + ' ч.';
+    const makeTime = (label, saved) => {
+      const part = (title, placeholder, value) => {
+        const input = el('input', {type:'text', inputmode:'numeric', maxlength:'2', size:'2', placeholder, 'aria-label':label + ', ' + title});
+        input.value = value || '';
+        return input;
+      };
+      const [h,m] = (saved || '').split(':');
+      const hours = part('часы','чч',h), minutes = part('минуты','мм',m);
+      form.append(el('div', {class:'backup'}, [el('span', {text:label}), hours, ':', minutes]));
+      return {hours, minutes};
+    };
+    form.append(el('div', {class:'kced-title', text:'Сон за ' + fmtD(addDays(START, i))}),
+      el('p', {class:'note', text:'Запись относится к дате подъёма. При переходе через полночь отбой считается накануне.'}));
+    const bedtime = makeTime('Отбой',times.bedtime), wake = makeTime('Подъём',times.wake);
+    form.append(el('button', {type:'submit', class:'btn ghost', text:'Сохранить сон'}), status);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const readTime = ({hours, minutes}) => {
+        const h = hours.value.trim(), m = minutes.value.trim();
+        if (!h && !m) return '';
+        if (!/^\d{1,2}$/.test(h) || !/^\d{1,2}$/.test(m) || Number(h) > 23 || Number(m) > 59) return null;
+        return pad(Number(h)) + ':' + pad(Number(m));
+      };
+      const start = readTime(bedtime), end = readTime(wake);
+      if (start === '' && end === '') {
+        delete state.sleepTimes[date]; delete state.sleep[date];
+      } else {
+        if (!start || !end || start === end) {
+          status.textContent = 'Введи разное время отбоя и подъёма. Часы от 0 до 23, минуты от 0 до 59.';
+          return;
+        }
+        const minutes = value => Number(value.slice(0,2)) * 60 + Number(value.slice(3));
+        state.sleepTimes[date] = {bedtime:start, wake:end};
+        state.sleep[date] = Math.round(((minutes(end) - minutes(start) + 1440) % 1440) / 6) / 10;
+      }
+      persist(); renderSoft();
+    });
+    return form;
   }
   function renderSums(){
     const t = idx(todayIso);
