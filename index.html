@@ -516,7 +516,7 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
     <button type="button" class="tm-open" data-go="march"><span class="tm-ico">▶</span><span>План марш-броска</span><small>30 окт – 1 ноя</small></button>
     <div class="head">
       <h2>Этап</h2>
-      <p class="lede">Переключение начинается с ближайшего понедельника и записывается в историю. Норму калорий поменяй ниже.</p>
+      <p class="lede">Выбери этап и дату начала. Можно начать сегодня или запланировать переход. Норму калорий меняй отдельно.</p>
     </div>
     <div id="phase-box" class="phase-box"></div>
     <div class="head">
@@ -529,7 +529,7 @@ ol.ex li .hint{grid-column:2 / 4;font-size:12.5px;color:var(--muted)}
     <div class="how-sum">
       <p><b>Тренировки, 40%.</b> Доля сделанных занятий с весами: турник 3, дом, борьба, танцы, бег по 2, хват и шпагат по 1. Пропуск силовой бьёт сильнее, чем пропуск растяжки.</p>
       <p><b>Питание, 30%.</b> Каждый отмеченный день: в пределах ±150 ккал от нормы — полный балл, ±400 — половина, дальше — ноль. Недобор считается так же, как перебор. Сумма за неделю пересчитывается в граммы: 7700 ккал ≈ 1 кг жира.</p>
-      <p><b>Вес, 30%.</b> Средний вес за период против 7 дней до него, в пересчёте на неделю. −150…−500 г в неделю — полный балл. Стоит или растёт — меньше. Быстрее −500 г — тоже минус: риск потерять силу. С 9 ноября, на рекомпозиции, полный балл — если вес держится: от −300 до +150 г в неделю.</p>
+      <p><b>Вес, 30%.</b> Средний вес за период против 7 дней до него, в пересчёте на неделю. −150…−500 г в неделю — полный балл. Стоит или растёт — меньше. Быстрее −500 г — тоже минус: риск потерять силу. Первые 7 дней новой сушки исключены из балла и расчёта поддержки. Ориентир строится по медиане первых трёх замеров после них. На рекомпозиции полный балл — если вес держится: от −300 до +150 г в неделю.</p>
       <p><b>Свободный приём</b> — один в неделю, до +800 ккал, в оценку питания не идёт. Всё, что сверх, считается перебором.</p>
       <p><b>Подсказка по весу.</b> На экране «Сегодня» сравниваются медианы трёх недель. Для каждой нужны хотя бы три замера в рамках одного этапа.</p>
       <p><b>Твоя поддержка</b> считается после первых сводок: что съел + сколько ушло жира. Это показывает, где на самом деле твоя поддержка.</p>
@@ -802,14 +802,32 @@ const POSES = {
   function phases(){ return [{from:0, type:'cut'}, {from:35, type:'recomp'}, {from:45, type:'cut', wi:true}, {from:56, type:'recomp'}].concat(state.phases || []).sort((a, b) => a.from - b.from); }
   function phaseAt(i){ let p = phases()[0]; phases().forEach(x => { if (x.from <= i) p = x; }); return p; }
   const isHold = i => ['recomp','maint'].includes(phaseAt(i).type);
+  // Keep the historical plan and competition weigh-in unchanged.
+  const newCut = p => p.type === 'cut' && p.from > 0 && !p.wi;
+  const trendStart = p => p.from + (newCut(p) ? 7 : 0);
+  function cutAnchor(p){
+    const xs = entries().filter(e => {
+      const i = idx(e.date);
+      return i >= trendStart(p) && i <= idx(todayIso) && phaseAt(i).from === p.from;
+    }).slice(0,3);
+    if (xs.length < 3) return null;
+    return {day:idx(xs[2].date), kg:xs.map(e => e.kg).sort((a,b) => a-b)[1]};
+  }
   function phaseBase(p){
+    if (newCut(p)) return cutAnchor(p)?.kg ?? null;
     if (p.type === 'cut'){ if (p.from === 0) return START_KG; const r = avgRange(p.from - 7, p.from - 1); return r ? r.v : null; }
     const r = avgRange(p.from + 2, p.from + 6); return r && r.n >= 2 ? r.v : null; // Wed–Sun of the phase's first week
   }
   const cutBand = w => { const k = Math.max(0, w-1); return [START_KG - 0.35*k, START_KG - 0.2*k]; };
-  const band = w => {
+  const band = (w, day = w*7 - 1) => {
     if (w === 7 || w === 8){ const tg = wiTarget(Math.min(w*7 - 1, WI.day)); if (tg != null) return [tg - 0.3, tg]; }
-    const p = phaseAt((w - 1)*7);
+    const p = phaseAt(day);
+    if (newCut(p)){
+      const base = cutAnchor(p);
+      if (!base || day < base.day) return [null,null];
+      const weeks = (day - base.day)/7;
+      return [base.kg - 0.35*weeks, base.kg - 0.2*weeks];
+    }
     if (p.type === 'cut' && p.from === 0) return cutBand(w);
     const b = phaseBase(p); if (b == null) return [null, null];
     if (p.type === 'cut'){ const n = w - Math.floor(p.from/7); return [b - 0.35*n, b - 0.2*n]; }
@@ -825,7 +843,8 @@ const POSES = {
   function weekInfo(n){
     if (n === 8) return {ph:'Сгонка', cp:true, note:'Взвешивание в субботу 28 ноября, лимит 74,0. Чт и пт — «сухие» дни, сб — соревнования.'};
     if (n === 7) return {ph:'Сгонка', cp:true, note:'После болезни — мягкое возвращение. С четверга норма 2300, белок 150–160.'};
-    const ph = PHASE_NAME[phaseAt((n - 1)*7).type];
+    const first = phaseAt((n - 1)*7), end = phaseAt(n*7 - 1);
+    const ph = PHASE_NAME[first.type] + (first.from === end.from ? '' : ' → ' + PHASE_NAME[end.type] + ' с ' + fmtD(addDays(START,end.from)));
     if (n <= 12){ const w = WEEKS[n-1]; return n >= 9 && w.ph === 'Дальше по решению' ? Object.assign({}, w, {ph}) : w; }
     return {ph, note:''};
   }
@@ -837,7 +856,7 @@ const POSES = {
   // ---------- render ----------
   function renderStatus(){
     $('st-week').textContent = String(curWeek);
-    $('st-phase').textContent = weekInfo(curWeek).ph;
+    $('st-phase').textContent = PHASE_NAME[phaseAt(idx(todayIso)).type];
     $('hdr-eyebrow').textContent = 'с 5 октября 2026 · неделя ' + curWeek + ' · ' + PHASE_NAME[phaseAt(idx(todayIso)).type].toLowerCase();
     const list = entries();
     if (list.length){
@@ -854,11 +873,15 @@ const POSES = {
       $('st-avg').textContent = '—'; $('st-avg-s').textContent = 'запиши первое взвешивание';
       $('st-delta').textContent = '—';
     }
-    const [lo, hi] = band(curWeek);
+    const [lo, hi] = band(curWeek, idx(todayIso));
     const pNow = phaseAt(idx(todayIso));
     if (curWeek === 7 || curWeek === 8){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'по плану сгонки, к концу недели'; }
     else if (pNow.type === 'gain'){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'ориентир набора'; }
-    else if (pNow.type !== 'cut'){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = lo == null ? 'точка отсчёта: ср–вс' : 'держим вес'; }
+    else if (pNow.type !== 'cut'){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = lo == null ? 'база за дни 3–7' : 'держим вес'; }
+    else if (newCut(pNow)){
+      $('st-band').textContent = lo == null ? '—' : kg(lo) === kg(hi) ? kg(lo) : kg(lo) + '–' + kg(hi);
+      $('st-band-s').textContent = lo == null ? 'нужны 3 замера после первой недели' : 'ориентир на сегодня';
+    }
     else if (pNow.from > 0){ $('st-band').textContent = lo == null ? '—' : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = 'ориентир этапа · цель ' + kg(GOAL_KG) + ' кг'; }
     else { $('st-band').textContent = curWeek === 1 ? '≈ ' + kg(START_KG) : kg(lo) + '–' + kg(hi); $('st-band-s').textContent = curWeek === 1 ? 'вернуться к воскресенью' : 'к концу ' + curWeek + '-й недели'; }
     renderVerdict(); renderToday(); renderTodayLog(); renderSums(); renderMarchBanner(); renderWeighinBanner(); renderBackupBanner();
@@ -868,11 +891,15 @@ const POSES = {
     const ti = idx(todayIso);
     if (skipW(ti)){ v.innerHTML = '<b>Марш:</b> вес с 30 октября по 4 ноября не учитывается — вода и гликоген сильно его качают. Взвешивайся как обычно, выводы вернутся с 5 ноября.'; return; }
     const phase = phaseAt(ti);
+    if (newCut(phase) && ti < trendStart(phase)){
+      v.textContent = 'Первая неделя сушки, день ' + (ti - phase.from + 1) + ' из 7. Вес может резко меняться из-за воды. Замеры сохраняются, но не влияют на оценку темпа. Начнём учитывать вес с ' + fmtD(addDays(START, trendStart(phase))) + '.';
+      return;
+    }
     const windows = [0, 1, 2].map(week => entries()
-      .filter(e => { const day = idx(e.date); return day >= phase.from && !skipW(day) && day <= ti - 7 * week && day > ti - 7 * (week + 1); })
+      .filter(e => { const day = idx(e.date); return day >= trendStart(phase) && !skipW(day) && day <= ti - 7 * week && day > ti - 7 * (week + 1); })
       .map(e => e.kg).sort((a,b) => a-b));
-    if (windows.some(xs => xs.length < 3)) {
-      v.textContent = 'Собираем базу. Для оценки темпа нужны три недели с хотя бы тремя взвешиваниями в каждой.';
+    if ((newCut(phase) && ti < trendStart(phase) + 20) || windows.some(xs => xs.length < 3)) {
+      v.textContent = newCut(phase) ? 'Первые 7 дней исключены. Для оценки тренда нужны ещё три недели, по три замера в каждой. Первый расчёт возможен с ' + fmtD(addDays(START, trendStart(phase)+20)) + '.' : 'Собираем базу. Для оценки темпа нужны три недели с хотя бы тремя взвешиваниями в каждой.';
       return;
     }
     const median = xs => (xs[Math.floor((xs.length - 1) / 2)] + xs[Math.floor(xs.length / 2)]) / 2;
@@ -881,7 +908,7 @@ const POSES = {
     const fast = phase.type === 'cut' ? -0.6 : phase.type === 'gain' ? GAIN_RATE[0] : -0.3;
     const slow = phase.type === 'cut' ? -0.15 : phase.type === 'gain' ? GAIN_RATE[1] : 0.3;
     const trend = 'Тренд веса за неделю: ' + (change > 0 ? '+' : '') + kg(change) + ' кг.';
-    if (change < fast && prior < fast) v.textContent = trend + ' Темп ниже ориентира две недели подряд. Проверь записи, талию и силовые перед сменой нормы.';
+    if (change < fast && prior < fast) v.textContent = trend + (phase.type === 'cut' ? ' Две недели подряд вес снижается быстрее ориентира.' : ' Две недели подряд изменение веса ниже ориентира.') + ' Проверь записи, талию и силовые перед сменой нормы.';
     else if (change >= slow && prior >= slow) v.textContent = trend + ' Тенденция повторилась две недели. Сверь талию, питание и силовые перед сменой нормы.';
     else v.textContent = trend + ' Пока наблюдаем по недельным замерам.';
   }
@@ -955,13 +982,18 @@ const POSES = {
     }
     s += `<text x="${L}" y="${T-8}">кг</text><text x="${W-R}" y="${T-8}" text-anchor="end">неделя</text>`;
     // band
-    const ph = phases();
+    const ph = phases().filter(p => p.from < ND);
     ph.forEach((p, k) => {
-      const a = p.from, z = k + 1 < ph.length ? ph[k+1].from : ND;
+      const a = newCut(p) ? (cutAnchor(p)?.day ?? ND) : p.from, z = k + 1 < ph.length ? ph[k+1].from : ND;
       if (z <= a || p.wi) return;
       if (p.type === 'cut' && p.from === 0){ const [lo5, hi5] = cutBand(Math.ceil(z/7) + 1); s += `<polygon points="${X(7)},${Y(START_KG)} ${X(z)},${Y(hi5)} ${X(z)},${Y(lo5)}" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1" stroke-opacity=".5"/>`; return; }
       const b = phaseBase(p); if (b == null) return;
       if (p.type === 'cut'){ const n = (z - a)/7; s += `<polygon points="${X(a)},${Y(b)} ${X(z)},${Y(b - 0.2*n)} ${X(z)},${Y(b - 0.35*n)}" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1" stroke-opacity=".5"/>`; return; }
+      if (p.type === 'gain'){
+        const n = (z-a)/7;
+        s += `<polygon points="${X(a)},${Y(b)} ${X(z)},${Y(b + GAIN_RATE[0]*n)} ${X(z)},${Y(b + GAIN_RATE[1]*n)}" fill="var(--accent-soft)" stroke="var(--accent)"/>`;
+        return;
+      }
       const w = HOLD_W[p.type];
       s += `<rect x="${X(a)}" y="${Y(b + w)}" width="${X(z) - X(a)}" height="${Y(b - w) - Y(b + w)}" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1" stroke-opacity=".5"/>`;
     });
@@ -969,7 +1001,7 @@ const POSES = {
     // review line
     // checkpoints
     ph.forEach(p => {
-      const i = p.from, t = p.wi ? 'сгонка' : {cut:'сушка', recomp:'рекомп.', maint:'поддержка'}[p.type], right = i > ND*0.85;
+      const i = p.from, t = p.wi ? 'сгонка' : {cut:'сушка', recomp:'рекомп.', maint:'поддержка', gain:'набор'}[p.type], right = i > ND*0.85;
       s += `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H-B}" stroke="var(--mark)" stroke-width="1" stroke-opacity=".6"/>`;
       s += `<text x="${X(i)+(right?-4:4)}" y="${T+11}" text-anchor="${right?'end':'start'}" style="fill:var(--mark)">${t}</text>`;
     });
@@ -1238,7 +1270,7 @@ const POSES = {
     // weight: average of this period vs the 7 days before it, as kg per week
     const cur = avgRange(P.a, last), prev = avgRange(Math.max(P.a - 7, WATER_FLOOR), P.a - 1);
     let rate = null;
-    if (cur && prev && cur.n >= 3 && prev.n >= 3 && phaseAt(P.a - 7).from === phaseAt(P.a).from && cur.c - prev.c >= 3) rate = (cur.v - prev.v) / ((cur.c - prev.c)/7);
+    if (cur && prev && cur.n >= 3 && prev.n >= 3 && P.a - 7 >= trendStart(phaseAt(last)) && cur.c - prev.c >= 3) rate = (cur.v - prev.v) / ((cur.c - prev.c)/7);
     const parts = [
       {k:'train', w:0.4, v: plan ? got/plan : null},
       {k:'food',  w:0.3, v: logged ? sc/logged : null},
@@ -1248,7 +1280,9 @@ const POSES = {
     const score = have.length >= 2 ? Math.round(100 * have.reduce((s,p) => s + p.w*p.v, 0) / have.reduce((s,p) => s + p.w, 0)) : null;
     const recomp = isHold(P.a);
     const rec = rate == null
-      ? 'Пока мало взвешиваний для оценки темпа.'
+      ? (newCut(phaseAt(last)) && P.a - 7 < trendStart(phaseAt(last))
+        ? 'Первые 7 дней сушки исключены из оценки. Нужны две недели после них, минимум по три замера в каждой.'
+        : 'Пока мало взвешиваний для оценки темпа.')
       : 'Тренд за неделю: ' + signed(Math.round(rate * 100) / 100) + ' кг. Устойчивость тренда проверяется на экране «Сегодня».';
     const notes = [];
     if (bigOver.some(i => i >= last - 1)) notes.push('Плотно ел в последние дни: вес в конце периода завышен водой, реальный результат лучше.');
@@ -1387,7 +1421,7 @@ const POSES = {
       const block = el('div', {class:'wk2' + (n === curWeek ? ' now' : ''), id:'week-' + n + '-body'}, [
         el('div', {class:'wk-head'}, [
           el('div', {}, [el('span', {class:'n', text:'Н' + n}), el('span', {class:'d', text:fmtD(s) + ' – ' + fmtD(e)})]),
-          el('div', {class:'wk-side'}, [el('span', {class:'num', text: avg == null ? '—' : kg(avg)}), el('span', {text: isHold((n-1)*7) ? (lo == null ? 'держим вес' : 'держим ' + kg(lo) + '–' + kg(hi)) : n === 1 ? 'цель ≈ ' + kg(START_KG) : lo == null ? 'цель —' : 'цель ' + kg(lo) + '–' + kg(hi)})])
+          el('div', {class:'wk-side'}, [el('span', {class:'num', text: avg == null ? '—' : kg(avg)}), el('span', {text: isHold(n*7-1) ? (lo == null ? 'держим вес' : 'держим ' + kg(lo) + '–' + kg(hi)) : n === 1 ? 'цель ≈ ' + kg(START_KG) : lo == null ? 'цель —' : 'цель ' + kg(lo) + '–' + kg(hi)})])
         ]),
         el('div', {class:'ph'}, [el('span', {class:tagCls, text:wk.ph}), el('span', {class:'txt', text:wk.note})]),
         grid
@@ -1564,15 +1598,16 @@ const POSES = {
       ul.append(el('li', {}, [el('span', {class:'hw', text:when}), el('span', {text:what})]));
     });
   }
-  let phasePick = null;
+  let phasePick = null, phaseDate = null;
   function renderPhase(){
     const box = $('phase-box'); if (!box) return; box.textContent = '';
-    const t = idx(todayIso), cur = phaseAt(t), nextMon = t % 7 === 0 ? t : t + (7 - t % 7);
+    const t = idx(todayIso), cur = phaseAt(t);
     const planned = phases().filter(p => p.from > t);
     const seg = el('div', {class:'seg'});
     ['cut','recomp','maint','gain'].forEach(k => {
-      const b = el('button', {type:'button', 'aria-pressed': cur.type === k ? 'true' : 'false', text: PHASE_NAME[k]});
-      b.addEventListener('click', () => { phasePick = (k === cur.type && !planned.length) ? null : k; renderPhase(); });
+      const b = el('button', {type:'button', 'aria-pressed': (phasePick || cur.type) === k ? 'true' : 'false', text: PHASE_NAME[k]});
+      b.addEventListener('click', () => { phasePick = k === cur.type ? null : k;
+        phaseDate = planned.find(p => p.type === k)?.from ?? t; renderPhase(); });
       seg.append(b);
     });
     box.append(seg, el('p', {class:'note', text:'Сейчас: ' + PHASE_NAME[cur.type] + ' с ' + fmtD(addDays(START, cur.from)) + '. Дневная норма: ' + KCAL + ' ккал.'}));
@@ -1581,15 +1616,33 @@ const POSES = {
       cancel.addEventListener('click', () => {
         state.phases = (state.phases || []).filter(x => !(x.from === p.from && x.type === p.type));
         logEvent({type:'phase', text:'Отменено переключение на этап «' + PHASE_NAME[p.type] + '» с ' + fmtD(addDays(START, p.from)) + '.'});
-        persist(); renderAll();
+        phasePick = null; persist(); renderAll();
       });
       box.append(el('p', {class:'note'}, ['Запланировано: ' + PHASE_NAME[p.type] + ' с ' + fmtD(addDays(START, p.from)) + '. ', cancel]));
     });
     if (phasePick && phasePick !== cur.type){
-      const ok = el('button', {type:'button', class:'btn', text:'Переключить с ' + fmtD(addDays(START, nextMon))});
+      const date = el('input', {id:'phase-date',type:'date',min:todayIso,value:dayIso(phaseDate),required:''});
+      const hint = el('p',{class:'note'});
+      const ok = el('button', {type:'button', class:'btn'});
+      const original = planned.find(p => p.type === phasePick);
+      function update(){
+        const start = idx(date.value);
+        ok.disabled = !date.validity.valid || !Number.isInteger(start);
+        ok.textContent = start === t ? 'Начать сегодня' : 'Запланировать';
+        if (ok.disabled){ hint.textContent = 'Выбери сегодня или будущую дату.'; return; }
+        const conflict = planned.find(p => p.from === start && p !== original);
+        hint.textContent = (conflict ? 'Заменит этап «' + PHASE_NAME[conflict.type] + '». ' : '') +
+          (original && original.from !== start ? 'Перенос с ' + fmtD(addDays(START,original.from)) + '. ' : '') +
+          (phasePick === 'cut' ? 'Первые 7 дней записываем вес без оценки темпа. Для расчёта берём замеры с ' + fmtD(addDays(START,start+7)) + '.' : '');
+      }
+      date.addEventListener('input',update);
+      update();
+      box.append(el('label',{class:'backup'},['Дата начала',date]),hint);
       ok.addEventListener('click', () => {
-        state.phases = (state.phases || []).filter(x => x.from < nextMon).concat([{from: nextMon, type: phasePick}]);
-        logEvent({type:'phase', text:'Этап «' + PHASE_NAME[phasePick] + '» с ' + fmtD(addDays(START, nextMon)) + '.'});
+        update(); if (ok.disabled) return;
+        const start = idx(date.value);
+        state.phases = (state.phases || []).filter(x => x.from !== start && x !== original).concat([{from:start,type:phasePick}]).sort((a,b)=>a.from-b.from);
+        logEvent({type:'phase', text:'Этап «' + PHASE_NAME[phasePick] + '» с ' + fmtD(addDays(START, start)) + '.'});
         phasePick = null; persist(); renderAll();
       });
       const no = el('button', {type:'button', class:'btn ghost', text:'Отмена'});
@@ -2330,6 +2383,9 @@ const POSES = {
   renderAll(); renderTrain(); renderMarch(); prefillKg(); waistReminder(); renderProgress(); setView(viewIdx);
   (() => { let p = 'today'; try { p = localStorage.getItem(KEY+'-tab') || 'today'; } catch(e){} if (location.hash.length > 1) p = location.hash.slice(1); showPage(p); })();
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && iso(new Date()) !== todayIso && !TM.steps.length && !document.querySelector('input:focus,textarea:focus')) location.reload();
+  });
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
